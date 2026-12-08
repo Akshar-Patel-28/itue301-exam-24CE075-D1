@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { apiRequest } from '../api/client';
 
 const LoginPage = () => {
   const { customer, token, role, login } = useAuth();
@@ -11,9 +12,10 @@ const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -22,21 +24,49 @@ const LoginPage = () => {
       return;
     }
 
-    // Task 1 local auth preview; Task 2 wires POST /api/v1/auth/login & /register
-    const previewRole = email.toLowerCase().includes('agent') ? 'agent' : 'customer';
-    login(
-      {
-        name: name.trim() || email.split('@')[0],
-        email: email.trim(),
-        role: previewRole,
-      },
-      'preview-token'
-    );
-    navigate(previewRole === 'agent' ? '/agent' : '/book');
+    setLoading(true);
+    try {
+      if (mode === 'register') {
+        const regRes = await apiRequest('/auth/register', {
+          method: 'POST',
+          body: {
+            name: name.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            password,
+          },
+        });
+
+        if (!regRes.ok) {
+          setError(regRes.data.message || 'Registration failed.');
+          return;
+        }
+      }
+
+      const loginRes = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: {
+          email: email.trim(),
+          password,
+        },
+      });
+
+      if (!loginRes.ok) {
+        setError(loginRes.data.message || 'Invalid email or password.');
+        return;
+      }
+
+      login(loginRes.data.customer, loginRes.data.token);
+      navigate(loginRes.data.customer?.role === 'agent' ? '/agent' : '/book');
+    } catch {
+      setError('Unable to reach server. Make sure the backend is running.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="grid-2" style={{ alignItems: 'stretch' }}>
+    <div className="grid-2 login-grid" style={{ alignItems: 'stretch' }}>
       {/* Home Overview Hero */}
       <section className="hero-panel">
         <div>
@@ -150,14 +180,20 @@ const LoginPage = () => {
                   id="password"
                   className="input"
                   type="password"
-                  placeholder="Enter password"
+                  placeholder="Enter password (min 6 chars)"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
 
-              <button type="submit" className="btn btn-accent">
-                {mode === 'login' ? 'Sign In to SwiftParcel' : 'Register Customer Account'}
+              <button type="submit" className="btn btn-accent" disabled={loading}>
+                {loading
+                  ? mode === 'login'
+                    ? 'Signing in...'
+                    : 'Creating account...'
+                  : mode === 'login'
+                    ? 'Sign In to SwiftParcel'
+                    : 'Register Customer Account'}
               </button>
             </form>
           </div>

@@ -26,26 +26,24 @@ const NavBar = () => {
           </div>
         </Link>
 
-        <nav className="nav-links" aria-label="Primary navigation">
-          <Link to="/" className={isActive('/')}>
-            {token ? 'Home' : 'Login'}
-          </Link>
-          {token && (
-            <>
-              <Link to="/book" className={isActive('/book')}>
-                Book Parcel
-              </Link>
-              <Link to="/my-parcels" className={isActive('/my-parcels')}>
-                My Parcels
-              </Link>
-            </>
-          )}
-          {token && role === 'agent' && (
-            <Link to="/agent" className={isActive('/agent')}>
-              Agent Panel
+        {token && (
+          <nav className="nav-links" aria-label="Primary navigation">
+            <Link to="/" className={isActive('/')}>
+              Home
             </Link>
-          )}
-        </nav>
+            <Link to="/book" className={isActive('/book')}>
+              Book Parcel
+            </Link>
+            <Link to="/my-parcels" className={isActive('/my-parcels')}>
+              My Parcels
+            </Link>
+            {role === 'agent' && (
+              <Link to="/agent" className={isActive('/agent')}>
+                Agent Panel
+              </Link>
+            )}
+          </nav>
+        )}
 
         <div className="nav-actions">
           <div className="theme-switcher" role="group" aria-label="Color theme">

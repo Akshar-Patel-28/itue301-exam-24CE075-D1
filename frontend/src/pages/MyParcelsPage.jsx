@@ -1,42 +1,96 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import ParcelCard from '../components/ParcelCard';
+import { useAuth } from '../context/AuthContext';
+import { apiRequest } from '../api/client';
 
 const STATUS_OPTIONS = ['All', 'booked', 'in-transit', 'out-for-delivery', 'delivered', 'cancelled'];
 
-const INITIAL_PREVIEW_PARCELS = [
-  {
-    _id: 'preview-1',
-    trackingId: 'SP179672010142',
-    destinationCity: 'Mumbai',
-    weightKg: 2,
-    serviceType: 'express',
-    status: 'booked',
-    charge: 135,
-  },
-  {
-    _id: 'preview-2',
-    trackingId: 'SP179671880291',
-    destinationCity: 'Pune',
-    weightKg: 4,
-    serviceType: 'standard',
-    status: 'in-transit',
-    charge: 130,
-  },
-];
-
 const MyParcelsPage = () => {
-  const [parcels, setParcels] = useState(INITIAL_PREVIEW_PARCELS);
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const [parcels, setParcels] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
+  useEffect(() => {
+    let ignore = false;
+
+    const fetchParcels = async () => {
+      setLoading(true);
+      setError('');
+
+      try {
+        const res = await apiRequest('/parcels/my', { token });
+
+        if (res.status === 401) {
+          logout();
+          navigate('/');
+          return;
+        }
+
+        if (!res.ok) {
+          throw new Error(res.data.message || 'Failed to load parcels');
+        }
+
+        if (!ignore) {
+          setParcels(res.data.parcels || []);
+        }
+      } catch {
+        if (!ignore) {
+          setError('Unable to load your parcels. Please try again.');
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchParcels();
+    return () => {
+      ignore = true;
+    };
+  }, [token, logout, navigate]);
+
+  // Client-side filter derived at render time without a new API request
   const filteredParcels =
     statusFilter === 'All'
       ? parcels
       : parcels.filter((parcel) => parcel.status === statusFilter);
 
-  const handleCancel = (trackingId) => {
-    setParcels((prev) =>
-      prev.map((p) => (p.trackingId === trackingId ? { ...p, status: 'cancelled' } : p))
-    );
+  const handleCancel = async (trackingId) => {
+    setActionError('');
+    const target = parcels.find((p) => p.trackingId === trackingId);
+    if (!target) return;
+
+    try {
+      const res = await apiRequest(`/parcels/${target._id}/cancel`, {
+        method: 'PATCH',
+        token,
+      });
+
+      if (res.status === 401) {
+        logout();
+        navigate('/');
+        return;
+      }
+
+      if (!res.ok) {
+        setActionError(res.data.message || 'Unable to cancel parcel.');
+        return;
+      }
+
+      const updatedParcel = res.data.parcel;
+      setParcels((prev) =>
+        prev.map((p) => (p._id === updatedParcel._id ? { ...p, ...updatedParcel } : p))
+      );
+    } catch {
+      setActionError('Network error while cancelling parcel.');
+    }
   };
 
   return (
@@ -69,10 +123,22 @@ const MyParcelsPage = () => {
         </div>
       </div>
 
-      {filteredParcels.length === 0 ? (
+      {actionError && (
+        <div className="alert-error" style={{ marginBottom: '1rem' }}>
+          {actionError}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="card loading-box">Loading your parcels...</div>
+      ) : error ? (
+        <div className="alert-error">{error}</div>
+      ) : filteredParcels.length === 0 ? (
         <div className="card">
           <p className="muted" style={{ margin: 0 }}>
-            No parcels match the selected filter.
+            {parcels.length === 0
+              ? 'You have not booked any parcels yet.'
+              : 'No parcels match the selected status filter.'}
           </p>
         </div>
       ) : (
