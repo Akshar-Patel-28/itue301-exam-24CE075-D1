@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+dist/
+*.log
+.DS_Store
+
+# Existing unrelated exam/course files in workspace folder
+*.pdf
+*.ipynb
+*.csv
+.ipynb_checkpoints/
+RetailEdge_Processed/
